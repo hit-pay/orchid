@@ -7,10 +7,12 @@
 
 ```bash
 npm install
-npm run dev        # Storybook dev server
+npm run dev        # Storybook dev server (port 6006)
 npm run build:json # Regenerate docs + llms.txt
 npm run mcp        # Start MCP server (port 3333)
 ```
+
+With [Yerd](https://yerd.app), run `yerd init` once in the repo root and once in `mcp-server/`. Storybook is then at https://orchid.test and the MCP server at https://orchid-mcp.test/mcp.
 
 ---
 

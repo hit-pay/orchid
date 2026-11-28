@@ -19,7 +19,11 @@ const config = {
   docs: {
     autodocs: 'tag'
   },
-  core: {},
+  core: {
+    // Storybook's own host check, separate from Vite's: lets https://orchid.test
+    // (Yerd) reach the dev server.
+    allowedHosts: ['.test']
+  },
   async viteFinal(baseConfig, { configType }) {
     let basePath = '/'
 
@@ -29,7 +33,13 @@ const config = {
     }
 
     return mergeConfig(baseConfig, {
-      base: basePath
+      base: basePath,
+      server: {
+        // Served at https://orchid.test by Yerd (.yerd.toml). HMR connects
+        // through the proxy on 443 and falls back to port 6006 on localhost.
+        allowedHosts: ['.test'],
+        hmr: { clientPort: 443 }
+      }
     })
   }
 }

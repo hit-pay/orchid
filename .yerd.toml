@@ -1,0 +1,5 @@
+name = "orchid"
+secure = true
+
+[proxy_rules]
+"/" = "http://127.0.0.1:6006"
