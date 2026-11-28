@@ -1,4 +1,4 @@
-name = "orchid"
+name = "hitpay-orchid"
 secure = true
 
 [proxy_rules]

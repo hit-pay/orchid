@@ -1,4 +1,4 @@
-name = "orchid-mcp"
+name = "hitpay-orchid-mcp"
 secure = true
 
 [proxy_rules]
