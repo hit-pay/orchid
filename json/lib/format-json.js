@@ -1,10 +1,19 @@
 import path from 'path'
 import { DESCRIPTIONS } from './component-meta.js'
 
-export function storybookUrl(vueFilePath, packageRoot) {
-  const rel = path.relative(packageRoot, vueFilePath)
-  const withoutExt = rel.replace(/\.vue$/, '')
-  const slug = withoutExt.split(path.sep).join('-').toLowerCase()
+/**
+ * Storybook autodocs URL. Storybook derives the id from the *stories* file path
+ * (e.g. Form/DatePicker/OcDatePicker.stories.js → form-datepicker-ocdatepicker),
+ * so components without a stories file have no docs page → null.
+ */
+export function storybookUrl(storyFilePath, packageRoot) {
+  if (!storyFilePath) return null
+  const rel = path.relative(packageRoot, storyFilePath)
+  const withoutExt = rel.replace(/\.stories\.[jt]sx?$/, '')
+  const parts = withoutExt.split(path.sep)
+  // Storybook drops a file name that repeats its folder: Foo/Foo.stories.js → "foo"
+  if (parts.length > 1 && parts.at(-1).toLowerCase() === parts.at(-2).toLowerCase()) parts.pop()
+  const slug = parts.join('-').toLowerCase()
   return `https://orchidui.vercel.app/storybook/?path=/docs/${slug}--docs`
 }
 
@@ -62,20 +71,27 @@ export function buildRules(props) {
 
 export function formatDetail(
   exportName,
-  vueFilePath,
+  storyFilePath,
   packageRoot,
   props,
   meta,
   rules,
   examples,
-  patches
+  patches,
+  emitDocs = {}
 ) {
   const events = {}
   for (const e of meta.events ?? []) {
+    // Object-syntax emits only expose a generic `(event, ...args: any[])` signature — no type info, so omit it.
+    const hasRealType = e.signature && !/\.\.\.args: any\[\]/.test(e.signature)
     events[e.name] = {
-      description: e.description || '',
-      ...(e.signature ? { type: e.signature } : {})
+      description: e.description || emitDocs[e.name] || '',
+      ...(hasRealType ? { type: e.signature } : {})
     }
+  }
+  // Events vue-component-meta missed but declared in defineEmits
+  for (const [name, description] of Object.entries(emitDocs)) {
+    if (!events[name]) events[name] = { description }
   }
 
   const slots = {}
@@ -86,16 +102,17 @@ export function formatDetail(
     }
   }
 
-  const exampleManifest = examples.map(({ id, title, description, highlights }) => ({
+  const exampleManifest = examples.map(({ id, title, description, highlights, source }) => ({
     id,
     title,
     ...(description && { description }),
-    ...(highlights?.length && { highlights })
+    ...(highlights?.length && { highlights }),
+    ...(source && { source })
   }))
 
   const detail = {
     name: exportName,
-    storybook: storybookUrl(vueFilePath, packageRoot),
+    storybook: storybookUrl(storyFilePath, packageRoot),
     props,
     events,
     slots,
@@ -131,6 +148,7 @@ export function formatExample(exportName, example) {
     title: example.title,
     ...(example.description && { description: example.description }),
     ...(example.highlights?.length && { highlights: example.highlights }),
+    ...(example.source && { source: example.source }),
     code: example.code
   }
 }

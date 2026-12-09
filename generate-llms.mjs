@@ -61,7 +61,7 @@ function slotTable(slots) {
 // ─── Per-example .md ─────────────────────────────────────────────────────────
 
 function buildExampleMd(compName, ex) {
-  const lines = [`# ${compName} — ${ex.title}`, '']
+  const lines = [`# ${compName} — ${ex.title}${ex.source === 'playground' ? ' (playground)' : ''}`, '']
   if (ex.description) lines.push(`> ${ex.description}`, '')
 
   if (ex.highlights?.length) {
@@ -110,6 +110,25 @@ function buildComponentMd(comp, detail, exampleFiles) {
     lines.push(`**Related:** ${comp.related.join(', ')}`, '')
   }
 
+  if (comp.parts?.length) {
+    lines.push(`**Built from:** ${comp.parts.join(', ')}`, '')
+  }
+
+  if (comp.used_by?.length) {
+    const shown = comp.used_by.slice(0, 12)
+    const more = comp.used_by.length - shown.length
+    lines.push(`**Used inside:** ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`, '')
+  }
+
+  if (!exampleFiles.length) {
+    lines.push(
+      comp.used_by?.length
+        ? `> **No standalone example.** ${comp.name} is a building block of ${comp.used_by.slice(0, 3).join(', ')}. Prefer using that component; use ${comp.name} directly only when composing a custom layout, with the props below.`
+        : `> **No standalone example.** Use the props, events and slots below.`,
+      ''
+    )
+  }
+
   // Sort example files by JSON-defined order, fallback to alphabetical
   const jsonOrder = (detail.examples ?? []).map((e) => e.id)
   const sortedFiles = [...exampleFiles].sort((a, b) => {
@@ -133,7 +152,7 @@ function buildComponentMd(comp, detail, exampleFiles) {
     for (const f of inline) {
       const ex = readJson(path.join(COMPONENTS_DIR, f))
       const slug = exampleSlug(comp.name, ex.id)
-      lines.push(`### ${ex.title}`, '')
+      lines.push(`### ${ex.title}${ex.source === 'playground' ? ' (playground)' : ''}`, '')
       if (ex.description) lines.push(ex.description, '')
       if (ex.highlights?.length) {
         for (const h of ex.highlights) lines.push(`- ${h}`)
@@ -257,13 +276,14 @@ function buildLlmsTxt(coreIndex, dashIndex) {
     '',
     '```js',
     "import { Button, Modal, Input } from '@orchidui/core'",
-    "import '@orchidui/core/dist/style.css'",
     '```',
     '',
     '- All components are **Vue 3** Composition API',
     '- Styling via **Tailwind CSS** with `oc-*` design tokens',
-    '- Icons: `<Icon name="check" />`',
+    '- Icons: `<Icon name="check" />` loads `/icons/orchidui/<name>.svg`; the app must serve those SVGs and only existing names render',
     '- Boolean props follow `is*` convention — e.g. `isLoading`, `isDisabled`',
+    '- The package CSS (`dist/core.css`, `dist/dashboard.css`) uses `--oc-*` CSS variables that the host app must define',
+    '- Spacing scale is non-standard: `p-4` = 0.75rem, `p-5` = 1rem',
     '',
     `## @orchidui/core (${coreIndex.total} components)`,
     '',
@@ -312,13 +332,14 @@ function buildLlmsFullTxt(coreIndex, dashIndex) {
     '',
     '```js',
     "import { Button, Modal, Input } from '@orchidui/core'",
-    "import '@orchidui/core/dist/style.css'",
     '```',
     '',
     '- All components are **Vue 3** Composition API',
     '- Styling via **Tailwind CSS** with `oc-*` design tokens',
-    '- Icons: `<Icon name="check" />`',
+    '- Icons: `<Icon name="check" />` loads `/icons/orchidui/<name>.svg`; the app must serve those SVGs and only existing names render',
     '- Boolean props follow `is*` convention — e.g. `isLoading`, `isDisabled`',
+    '- The package CSS (`dist/core.css`, `dist/dashboard.css`) uses `--oc-*` CSS variables that the host app must define',
+    '- Spacing scale is non-standard: `p-4` = 0.75rem, `p-5` = 1rem',
     '',
     '---',
     '',

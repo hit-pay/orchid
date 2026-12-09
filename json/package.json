@@ -4,15 +4,12 @@
   "description": "Build static component documentation JSON for OrchidUI",
   "type": "module",
   "scripts": {
-    "build": "node build-json.js",
-    "start": "node server.js"
+    "build": "node build-json.js"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "express": "^5.3.0",
     "fast-glob": "^3.3.3",
+    "prettier": "^3.10.2",
     "typescript": "^5.9.3",
-    "vue-component-meta": "^2.2.12",
-    "zod": "^4.6.7"
+    "vue-component-meta": "^2.2.12"
   }
 }

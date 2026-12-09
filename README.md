@@ -14,6 +14,43 @@ npm run mcp        # Start MCP server (port 3333)
 
 ---
 
+## MCP Server (for AI agents)
+
+`mcp-server/` serves the generated docs (`npm run build:json` must run first) to AI agents over the
+[Model Context Protocol](https://modelcontextprotocol.io). The server sends usage instructions on
+connect, so agents know the workflow without extra prompting.
+
+| Tool | Use it to |
+|------|-----------|
+| `search-components` | Find components by what they do (`"date picker"`, `"confirm dialog"`). No arguments = list all. |
+| `get-component` | Markdown doc of one component: import line, use cases, examples, props/events/slots. `sections` trims it. |
+| `get-component-metadata` | Same API as structured JSON (exact prop names, enum values, example names). |
+| `list-examples` | Example names for a component (or all, grouped). |
+| `get-example` | One complete Vue SFC example, e.g. `Select-multi-select`. Warns about icon names that don't exist. |
+| `get-guide` | Library-wide guides: `conventions` (props, v-model, events, icons, tokens) and `setup` (install, CSS variables, `<Theme>`, icon hosting). |
+| `search-icons` | Valid icon names for `<Icon name>` / `left-icon` etc. |
+| `get-design-tokens` | `oc-*` colors, the non-standard spacing scale, typography, radius, shadows, breakpoints, CSS variables. |
+
+Components without written examples get one generated from their Storybook playground (marked
+"(playground)"); story-less building blocks point to the component that uses them. The guides live in
+`mcp-server/guides/*.md` — edit them like any doc. `npm run build:json` prints a docs-coverage summary.
+
+Component and example names are matched case-insensitively and accept an `Oc` prefix
+(`OcButton` → `Button`); unknown names return "did you mean" suggestions.
+
+```bash
+# HTTP (stateless Streamable HTTP)
+npm run mcp                                   # http://localhost:3333/mcp
+claude mcp add --transport http orchidui http://localhost:3333/mcp
+
+# stdio — the agent starts the server itself, nothing to keep running
+claude mcp add orchidui -- node /absolute/path/to/orchid/mcp-server/stdio.js
+
+npm run test:mcp                              # tool tests (+ integrity check of generated docs)
+```
+
+---
+
 ## Writing Stories
 
 Each component has a `.stories.js` file. This file is the **single source of truth** for component metadata, examples, and AI documentation.

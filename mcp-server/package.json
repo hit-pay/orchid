@@ -1,12 +1,14 @@
 {
   "name": "orchidui-mcp-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP server for OrchidUI component library",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "start:stdio": "node stdio.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

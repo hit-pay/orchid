@@ -9,7 +9,7 @@ import { buildSFCCode, extractBacktickByKey } from './sfc-builder.js'
  *   2. Oc-prefixed: Foo.vue → OcFoo.stories.js
  *   3. Strip-Oc: OcFoo.vue → Foo.stories.js (rare, but some stories drop the prefix)
  */
-function resolveStoryPath(vueFilePath) {
+export function resolveStoryPath(vueFilePath) {
   const dir  = path.dirname(vueFilePath)
   const base = path.basename(vueFilePath, '.vue')
 
@@ -22,7 +22,7 @@ function resolveStoryPath(vueFilePath) {
   return candidates.find(p => fs.existsSync(p)) ?? null
 }
 
-function extractBalanced(str, startPos) {
+export function extractBalanced(str, startPos) {
   let depth = 0
   let i = startPos
   while (i < str.length) {
@@ -50,6 +50,31 @@ function extractStringArrayProp(block, key) {
     const arr = new Function('return ' + m[1])()
     return Array.isArray(arr) && arr.length ? arr : null
   } catch { return null }
+}
+
+// Keep only the top level of an object literal: drop nested `{…}` blocks such
+// as args/argTypes/render, so `description: 'Modal Description'` inside args is
+// not mistaken for the story's own description. Arrays are kept.
+function topLevelOnly(obj) {
+  let depth = 0
+  let quote = null
+  let out = ''
+  for (let i = 0; i < obj.length; i++) {
+    const ch = obj[i]
+    if (quote) {
+      if (depth <= 1) out += ch
+      if (ch === '\\') {
+        if (depth <= 1) out += obj[i + 1] ?? ''
+        i++
+      } else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    if (ch === '{') depth++
+    if (depth <= 1) out += ch
+    if (ch === '}') depth--
+  }
+  return out
 }
 
 export function parseStoryOptions(vueFilePath) {
@@ -82,7 +107,15 @@ function resolveRawImport(content, storyDir, varName) {
   return fs.readFileSync(absPath, 'utf-8').trim()
 }
 
-export function parseStoryExamples(vueFilePath) {
+/**
+ * Examples for a component, read from its stories file.
+ *
+ * By default Storybook-only playgrounds (argTypes and no `code`) are skipped.
+ * With `{ playgroundsOnly: true }` only those playgrounds are returned, built
+ * into an SFC with their default args and marked `source: 'playground'`.
+ * The build uses this as a fallback for components with no written examples.
+ */
+export function parseStoryExamples(vueFilePath, { playgroundsOnly = false } = {}) {
   const storyPath = resolveStoryPath(vueFilePath)
   if (!storyPath) return []
 
@@ -96,8 +129,9 @@ export function parseStoryExamples(vueFilePath) {
     const storyObj = extractBalanced(content, storyStart)
     if (!storyObj) continue
 
-    // Skip Storybook-only playgrounds (have argTypes but no code property)
-    if (/\bargTypes\s*:/.test(storyObj) && !/\bcode\s*:/.test(storyObj)) continue
+    // Storybook-only playgrounds have argTypes but no code property
+    const isPlayground = /\bargTypes\s*:/.test(storyObj) && !/\bcode\s*:/.test(storyObj)
+    if (isPlayground !== playgroundsOnly) continue
 
     // ── Prefer explicit `code: \`` property (full hand-written SFC snippet) ──
     const manualSnippet = extractBacktickByKey(storyObj, 'code')
@@ -110,8 +144,8 @@ export function parseStoryExamples(vueFilePath) {
         if (rawContent) {
           const id    = name.replace(/[A-Z]/g, (c, offset) => (offset === 0 ? c.toLowerCase() : '-' + c.toLowerCase()))
           const title = name.replace(/[A-Z]/g, (c, offset) => (offset === 0 ? c : ' ' + c))
-          const description = extractStringProp(storyObj, 'description')
-          const highlights  = extractStringArrayProp(storyObj, 'highlights')
+          const description = extractStringProp(topLevelOnly(storyObj), 'description')
+          const highlights  = extractStringArrayProp(topLevelOnly(storyObj), 'highlights')
           examples.push({
             id,
             title,
@@ -144,14 +178,17 @@ export function parseStoryExamples(vueFilePath) {
     const id    = name.replace(/[A-Z]/g, (c, offset) => (offset === 0 ? c.toLowerCase() : '-' + c.toLowerCase()))
     const title = name.replace(/[A-Z]/g, (c, offset) => (offset === 0 ? c : ' ' + c))
 
-    const description = extractStringProp(storyObj, 'description')
-    const highlights  = extractStringArrayProp(storyObj, 'highlights')
+    const description =
+      extractStringProp(topLevelOnly(storyObj), 'description') ??
+      (playgroundsOnly ? 'Storybook playground rendered with its default args.' : null)
+    const highlights  = extractStringArrayProp(topLevelOnly(storyObj), 'highlights')
 
     examples.push({
       id,
       title,
       ...(description && { description }),
       ...(highlights  && { highlights }),
+      ...(playgroundsOnly && { source: 'playground' }),
       code: { language: 'vue', snippet }
     })
   }

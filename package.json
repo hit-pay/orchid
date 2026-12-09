@@ -13,6 +13,8 @@
     "dev:landing": "vite dev",
     "dev:mcp": "cd mcp-server && node --watch server.js",
     "mcp": "cd mcp-server && node server.js",
+    "mcp:stdio": "node mcp-server/stdio.js",
+    "test:mcp": "cd mcp-server && npm test",
     "test": "vitest",
     "preview": "npx serve dist ",
     "build:core": "cd packages/core && npm run build",

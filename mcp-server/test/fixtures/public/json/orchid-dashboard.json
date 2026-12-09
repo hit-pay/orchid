@@ -1,0 +1,2 @@
+{"version":"1.0","library":"@orchidui/dashboard","generatedAt":"2026-01-01","total":1,"components":[
+{"name":"BarChart","description":"Bar chart built on ECharts.","tags":["chart","bar"],"kind":"leaf"}]}

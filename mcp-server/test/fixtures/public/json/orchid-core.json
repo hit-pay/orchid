@@ -1,0 +1,83 @@
+{
+ "version": "1.0",
+ "library": "@orchidui/core",
+ "generatedAt": "2026-01-01",
+ "total": 7,
+ "components": [
+  {
+   "name": "Button",
+   "description": "Action button with primary/secondary/destructive variants.",
+   "tags": [
+    "button",
+    "action",
+    "form"
+   ],
+   "kind": "leaf",
+   "parts": [
+    "Icon"
+   ]
+  },
+  {
+   "name": "DatePicker",
+   "description": "Date or range picker input with popover calendar.",
+   "tags": [
+    "datepicker",
+    "date",
+    "form"
+   ],
+   "kind": "leaf",
+   "use_for": [
+    "date selection field"
+   ]
+  },
+  {
+   "name": "ConfirmationModal",
+   "description": "Pre-styled confirm/delete/warning dialog.",
+   "tags": [
+    "modal",
+    "confirm",
+    "dialog"
+   ],
+   "kind": "leaf"
+  },
+  {
+   "name": "OcSection",
+   "description": "Content section wrapper with optional title.",
+   "tags": [
+    "section",
+    "layout"
+   ],
+   "kind": "leaf"
+  },
+  {
+   "name": "Table",
+   "description": "Display tabular data with sorting and selection.",
+   "tags": [
+    "table",
+    "data"
+   ],
+   "kind": "composite"
+  },
+  {
+   "name": "Tabs",
+   "description": "Tab navigation between views.",
+   "tags": [
+    "tabs",
+    "navigation"
+   ],
+   "kind": "leaf"
+  },
+  {
+   "name": "Step",
+   "description": "Progress indicator for multi-step flows.",
+   "tags": [
+    "progress",
+    "wizard"
+   ],
+   "kind": "leaf",
+   "used_by": [
+    "Tabs"
+   ]
+  }
+ ]
+}
