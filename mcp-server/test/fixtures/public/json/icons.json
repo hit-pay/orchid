@@ -1,0 +1,30 @@
+{
+ "basePath": "/icons/orchidui",
+ "total": 6,
+ "icons": [
+  {
+   "name": "check",
+   "folder": ""
+  },
+  {
+   "name": "chevron-down",
+   "folder": ""
+  },
+  {
+   "name": "plus",
+   "folder": ""
+  },
+  {
+   "name": "tax",
+   "folder": ""
+  },
+  {
+   "name": "x",
+   "folder": ""
+  },
+  {
+   "name": "flags/SG",
+   "folder": "flags"
+  }
+ ]
+}

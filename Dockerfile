@@ -51,8 +51,10 @@ COPY mcp-server/package-lock.json* ./mcp-server/
 # Install production dependencies only
 RUN cd mcp-server && npm install --omit=dev
 
-# Copy MCP server source
-COPY mcp-server/server.js ./mcp-server/
+# Copy MCP server source (server.js, stdio.js, lib/, guides/)
+COPY mcp-server/server.js mcp-server/stdio.js ./mcp-server/
+COPY mcp-server/lib ./mcp-server/lib
+COPY mcp-server/guides ./mcp-server/guides
 
 # Copy generated output
 COPY --from=builder /app/public/json ./public/json

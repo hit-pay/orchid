@@ -1,11 +1,15 @@
 /**
- * Build static component documentation JSON files into /public/docs/
+ * Build static component documentation JSON into /public/json/ (read by
+ * generate-llms.mjs and the MCP server).
  *
  * Output:
- *   public/docs/orchid-core.json              — slim index (name, description, tags, kind, use_for, understand_with, related)
- *   public/docs/orchid-dashboard.json         — slim index
- *   public/docs/components/<Name>.detail.json — schema + example manifest (no code)
- *   public/docs/components/<Name>.<id>.json   — individual example with full code
+ *   orchid-core.json, orchid-dashboard.json — component index (description, tags, kind,
+ *                                             use_for, understand_with, related, parts, used_by)
+ *   components/<Name>.detail.json           — props/events/slots/rules + example manifest
+ *   components/<Name>.<id>.json             — one example with full code
+ *   icons.json                              — every valid <Icon name="…"> value
+ *   tokens.json                             — Tailwind theme / design tokens with resolved values
+ *   coverage.json                           — per-component docs coverage
  */
 
 import { createCheckerByJson } from 'vue-component-meta'
@@ -13,15 +17,24 @@ import path from 'path'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 
-import { TAGS, DESCRIPTIONS } from './lib/component-meta.js'
+import {
+  TAGS,
+  DESCRIPTIONS,
+  CORE_COMPONENT_NAMES,
+  DASHBOARD_COMPONENT_NAMES
+} from './lib/component-meta.js'
 import { parseIndexFile } from './lib/parse-index.js'
 import {
   parseStoryOptions,
   parseStoryExamples,
   parseStoryRelatedComponents,
-  parseStoryMeta
+  parseStoryMeta,
+  resolveStoryPath
 } from './lib/parse-stories.js'
 import { buildProps, buildRules, formatDetail, formatExample } from './lib/format-json.js'
+import { parseEmitDocs } from './lib/parse-emits.js'
+import { buildRelations } from './lib/relations.js'
+import { buildIconIndex, buildTokenIndex } from './lib/assets.js'
 
 const SCHEMA_PATCHES = {
   FormBuilder: {
@@ -100,21 +113,52 @@ function createChecker(aliases) {
   )
 }
 
-async function buildPackageDocs(label, indexPath, aliases, outputFile, packageRoot) {
-  console.log(`\nBuilding ${label}...`)
+const PRETTIER_OPTIONS = {
+  parser: 'vue',
+  semi: false,
+  singleQuote: true,
+  printWidth: 100,
+  trailingComma: 'none'
+}
 
-  const rawEntries = parseIndexFile(indexPath, aliases)
-  const seen = new Set()
-  const entries = rawEntries.filter(({ exportName }) => {
-    if (seen.has(exportName)) return false
-    seen.add(exportName)
-    return true
-  })
+let prettier = null
+try {
+  prettier = await import('prettier')
+} catch {
+  console.warn('  (prettier not installed — example code will not be reformatted)')
+}
+
+/**
+ * Make an example snippet safe to copy into an app: use the public package
+ * names instead of the repo-internal aliases, and normalize formatting
+ * (code generated from playground templates is badly indented).
+ */
+async function finalizeSnippet(snippet) {
+  let code = snippet
+    .replace(/(['"])@\/orchidui-core\1/g, "'@orchidui/core'")
+    .replace(/(['"])@\/orchidui-dashboard\1/g, "'@orchidui/dashboard'")
+  if (prettier) {
+    try {
+      code = (await prettier.format(code, PRETTIER_OPTIONS)).trim()
+    } catch {
+      // keep unformatted code rather than drop the example
+    }
+  }
+  return code
+}
+
+function countUndocumented(record) {
+  return Object.values(record ?? {}).filter((x) => !x.description).length
+}
+
+async function buildPackageDocs(label, entries, outputFile, packageRoot, aliases, relations) {
+  console.log(`\nBuilding ${label}...`)
   console.log(`  Found ${entries.length} exported components`)
 
   const checker = createChecker(aliases)
 
   const indexComponents = []
+  const coverage = []
   let success = 0
   let failed = 0
 
@@ -129,21 +173,30 @@ async function buildPackageDocs(label, indexPath, aliases, outputFile, packageRo
       const meta = checker.getComponentMeta(vueFilePath)
       const storyOptions = parseStoryOptions(vueFilePath)
       const storyMeta = parseStoryMeta(vueFilePath)
-      const examples = parseStoryExamples(vueFilePath)
+      let examples = parseStoryExamples(vueFilePath)
+      // No written examples: fall back to the Storybook playground, so every
+      // component with a story has at least one copyable snippet.
+      if (!examples.length) examples = parseStoryExamples(vueFilePath, { playgroundsOnly: true })
+      for (const example of examples) {
+        example.code.snippet = await finalizeSnippet(example.code.snippet)
+      }
       const related = parseStoryRelatedComponents(vueFilePath, exportName)
+      const { parts, used_by } = relations.get(exportName) ?? { parts: [], used_by: [] }
 
       const props = buildProps(meta, storyOptions)
       const rules = buildRules(props)
 
+      const storyFilePath = resolveStoryPath(vueFilePath)
       const detail = formatDetail(
         exportName,
-        vueFilePath,
+        storyFilePath,
         packageRoot,
         props,
         meta,
         rules,
         examples,
-        SCHEMA_PATCHES[exportName]
+        SCHEMA_PATCHES[exportName],
+        parseEmitDocs(vueFilePath)
       )
 
       fs.writeFileSync(
@@ -158,14 +211,32 @@ async function buildPackageDocs(label, indexPath, aliases, outputFile, packageRo
         )
       }
 
+      const hasStory = Boolean(storyFilePath)
       indexComponents.push({
         name: exportName,
-        description: storyMeta.description ?? DESCRIPTIONS[exportName] ?? `OrchidUI ${exportName} component.`,
+        description:
+          storyMeta.description ?? DESCRIPTIONS[exportName] ?? `OrchidUI ${exportName} component.`,
         tags: storyMeta.keywords ?? TAGS[exportName] ?? [],
         kind: storyMeta.kind,
         ...(storyMeta.use_for?.length && { use_for: storyMeta.use_for }),
         ...(storyMeta.understand_with?.length && { understand_with: storyMeta.understand_with }),
-        ...(related?.length && { related })
+        ...(related?.length && { related }),
+        ...(parts.length && { parts }),
+        ...(used_by.length && { used_by })
+      })
+
+      coverage.push({
+        name: exportName,
+        hasStory,
+        examples: examples.filter((e) => e.source !== 'playground').length,
+        playgroundExamples: examples.filter((e) => e.source === 'playground').length,
+        hasUseFor: Boolean(storyMeta.use_for?.length),
+        props: Object.keys(detail.props).length,
+        propsUndocumented: countUndocumented(detail.props),
+        events: Object.keys(detail.events).length,
+        eventsUndocumented: countUndocumented(detail.events),
+        slots: Object.keys(detail.slots).length,
+        slotsUndocumented: countUndocumented(detail.slots)
       })
 
       console.log(`  ✓ ${exportName}`)
@@ -188,34 +259,82 @@ async function buildPackageDocs(label, indexPath, aliases, outputFile, packageRo
 
   fs.writeFileSync(outputFile, JSON.stringify(index))
   console.log(`  → ${outputFile} (${success} components, ${failed} failed)`)
+  return coverage
+}
+
+function uniqueEntries(indexPath, aliases) {
+  const seen = new Set()
+  return parseIndexFile(indexPath, aliases)
+    .filter(({ exportName }) => !seen.has(exportName) && seen.add(exportName))
+    .map((e) => ({ ...e, aliases }))
+}
+
+function printCoverage(coverage) {
+  const n = coverage.length
+  const sum = (key) => coverage.reduce((acc, c) => acc + c[key], 0)
+  const count = (fn) => coverage.filter(fn).length
+  console.log('\nDocs coverage (what AI agents get):')
+  console.log(`  components with written examples:     ${count((c) => c.examples > 0)}/${n}`)
+  console.log(
+    `  components with only playground code:  ${count((c) => !c.examples && c.playgroundExamples > 0)}`
+  )
+  console.log(
+    `  components with no example code:       ${count((c) => !c.examples && !c.playgroundExamples)}`
+  )
+  console.log(`  components without a stories file:     ${count((c) => !c.hasStory)}`)
+  console.log(`  components without use_for:            ${count((c) => !c.hasUseFor)}`)
+  console.log(`  props without description:             ${sum('propsUndocumented')}/${sum('props')}`)
+  console.log(`  events without description:            ${sum('eventsUndocumented')}/${sum('events')}`)
+  console.log(`  slots without description:             ${sum('slotsUndocumented')}/${sum('slots')}`)
 }
 
 async function main() {
-  fs.mkdirSync(OUTPUT_DIR, { recursive: true })
+  // Start from an empty output folder so removed components/examples do not linger
+  fs.rmSync(COMPONENTS_DIR, { recursive: true, force: true })
   fs.mkdirSync(COMPONENTS_DIR, { recursive: true })
 
-  // Remove all stale example and legacy format files — regenerated below
-  for (const f of fs.readdirSync(COMPONENTS_DIR)) {
-    if (!f.endsWith('.detail.json')) {
-      fs.unlinkSync(path.join(COMPONENTS_DIR, f))
-    }
-  }
+  const coreEntries = uniqueEntries(path.join(CORE_ROOT, 'index.js'), CORE_ALIASES)
+  const dashboardEntries = uniqueEntries(path.join(DASHBOARD_ROOT, 'index.js'), DASHBOARD_ALIASES)
 
-  await buildPackageDocs(
-    'orchid-core',
-    path.join(CORE_ROOT, 'index.js'),
-    CORE_ALIASES,
-    path.join(OUTPUT_DIR, 'orchid-core.json'),
-    CORE_ROOT
-  )
+  // sfc-builder decides which imports a generated example needs from these sets;
+  // keep them in sync with what the packages really export.
+  for (const e of coreEntries) CORE_COMPONENT_NAMES.add(e.exportName)
+  for (const e of dashboardEntries) DASHBOARD_COMPONENT_NAMES.add(e.exportName)
 
-  await buildPackageDocs(
-    'orchid-dashboard',
-    path.join(DASHBOARD_ROOT, 'index.js'),
-    DASHBOARD_ALIASES,
-    path.join(OUTPUT_DIR, 'orchid-dashboard.json'),
-    DASHBOARD_ROOT
+  const relations = buildRelations([...coreEntries, ...dashboardEntries])
+
+  const coverage = [
+    ...(await buildPackageDocs(
+      'orchid-core',
+      coreEntries,
+      path.join(OUTPUT_DIR, 'orchid-core.json'),
+      CORE_ROOT,
+      CORE_ALIASES,
+      relations
+    )),
+    ...(await buildPackageDocs(
+      'orchid-dashboard',
+      dashboardEntries,
+      path.join(OUTPUT_DIR, 'orchid-dashboard.json'),
+      DASHBOARD_ROOT,
+      DASHBOARD_ALIASES,
+      relations
+    ))
+  ]
+
+  const icons = buildIconIndex(path.join(ORCHID_ROOT, 'public/icons/orchidui'))
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'icons.json'), JSON.stringify(icons))
+  console.log(`\nIcons: ${icons.total}`)
+
+  const tokens = buildTokenIndex(
+    path.join(ORCHID_ROOT, 'tailwind.config.js'),
+    path.join(ORCHID_ROOT, 'src/scss/main.scss')
   )
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'tokens.json'), JSON.stringify(tokens))
+  console.log(`Design tokens: ${Object.keys(tokens.colors).length} colors`)
+
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'coverage.json'), JSON.stringify(coverage))
+  printCoverage(coverage)
 
   console.log('\nDone.')
 }

@@ -1,0 +1,5 @@
+# Tabs
+
+> Tabs docs.
+
+## API

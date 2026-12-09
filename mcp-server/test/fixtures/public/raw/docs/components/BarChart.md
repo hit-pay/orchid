@@ -1,0 +1,5 @@
+# BarChart
+
+> BarChart docs.
+
+## API
