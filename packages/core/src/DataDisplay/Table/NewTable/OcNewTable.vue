@@ -600,7 +600,9 @@ const resizableGrid = (table) => {
 const updateResizeHandleHeights = (table) => {
   if (!table) return
   const height = table.offsetHeight + 'px'
-  table.querySelectorAll('div[data-resize-handle="true"]').forEach((handle) => {
+  // Handles only exist in the header row (resizableGrid), so skip the body cells.
+  const headerRow = table.getElementsByTagName('tr')[0]
+  headerRow?.querySelectorAll('div[data-resize-handle="true"]').forEach((handle) => {
     if (handle.style.height !== height) handle.style.height = height
   })
 }
