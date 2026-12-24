@@ -13,9 +13,10 @@ vi.mock('echarts/features', () => ({ LegacyGridContainLabel: {} }))
 const { useChart } = await import('../dashboard/src/Dashboard/composables/useChart.js')
 
 const Chart = defineComponent({
-  setup() {
+  props: { onResize: Function },
+  setup(props) {
     const el = ref()
-    useChart(el, ref({ series: [] }))
+    useChart(el, ref({ series: [] }), { onResize: props.onResize })
     return () => h('div', { ref: el })
   }
 })
@@ -34,6 +35,18 @@ describe('useChart', () => {
     expect(instance.resize).toHaveBeenCalledTimes(1)
     expect(instance.dispose).not.toHaveBeenCalled()
     expect(init).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the chart it was resized, so it can move what it placed in pixels', () => {
+    const onResize = vi.fn()
+    wrapper = mount(Chart, { props: { onResize }, attachTo: document.body })
+
+    window.dispatchEvent(new Event('resize'))
+
+    expect(onResize).toHaveBeenCalledTimes(1)
+    expect(instance.resize.mock.invocationCallOrder[0]).toBeLessThan(
+      onResize.mock.invocationCallOrder[0]
+    )
   })
 
   it('disposes the chart and stops listening when unmounted', () => {
