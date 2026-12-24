@@ -17,9 +17,12 @@ export const useChart = (chartRef, options) => {
     }
   }
 
+  // Resize in place: disposing and re-creating the chart replays its entry animation
+  // every time the window, or a side panel next to the chart, changes width.
   const resizeChart = () => {
     if (chart.value) {
-      chart.value.dispose()
+      chart.value.resize()
+      return
     }
     renderChart()
   }
