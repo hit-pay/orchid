@@ -76,27 +76,28 @@ export const useUploadFileProgress = (
         isLoaded: false,
         extension: file.name.split('.').at(-1) || 'png'
       })
-      emit('update:modelValue', !singleFileUpload ? currentFiles.value : currentFiles.value[0])
+      // Bind the reader to this file's own (reactive) entry, not to the loop index:
+      // `unshift` reverses the order, so `currentFiles[i]` is usually another file's entry.
+      const entry = currentFiles.value[0]
+      emit('update:modelValue', !singleFileUpload ? currentFiles.value : entry)
       if (file) {
-        addListeners(reader, i)
+        addListeners(reader, entry)
         reader.readAsDataURL(file)
       }
     }
   }
 
-  const handleEventFile = (event, reader, index) => {
+  const handleEventFile = (event, reader, entry) => {
     if (!event.type) return
     const loadStart = () => {
-      currentFiles.value[index].totalSize = event.total
+      entry.totalSize = event.total
     }
     const loadEndFile = () => {
-      currentFiles.value[index].fileUrl = reader.result
-      currentFiles.value[index].isLoaded = true
+      entry.fileUrl = reader.result
+      entry.isLoaded = true
     }
     const progressFile = () => {
-      currentFiles.value[index].progress = Number(
-        ((event.loaded / currentFiles.value[index].totalSize) * 100).toFixed(2)
-      )
+      entry.progress = Number(((event.loaded / entry.totalSize) * 100).toFixed(2))
     }
 
     const fileListeners = {
@@ -108,13 +109,13 @@ export const useUploadFileProgress = (
     fileListeners[event.type]()
   }
 
-  const addListeners = (reader, index) => {
-    reader.addEventListener('loadstart', (e) => handleEventFile(e, reader, index))
-    reader.addEventListener('load', (e) => handleEventFile(e, reader, index))
-    reader.addEventListener('loadend', (e) => handleEventFile(e, reader, index))
-    reader.addEventListener('progress', (e) => handleEventFile(e, reader, index))
-    reader.addEventListener('error', (e) => handleEventFile(e, reader, index))
-    reader.addEventListener('abort', (e) => handleEventFile(e, reader, index))
+  const addListeners = (reader, entry) => {
+    reader.addEventListener('loadstart', (e) => handleEventFile(e, reader, entry))
+    reader.addEventListener('load', (e) => handleEventFile(e, reader, entry))
+    reader.addEventListener('loadend', (e) => handleEventFile(e, reader, entry))
+    reader.addEventListener('progress', (e) => handleEventFile(e, reader, entry))
+    reader.addEventListener('error', (e) => handleEventFile(e, reader, entry))
+    reader.addEventListener('abort', (e) => handleEventFile(e, reader, entry))
   }
 
   const onDeleteFile = (index) => {
