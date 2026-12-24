@@ -22,7 +22,7 @@ const config = {
   core: {
     // Storybook's own host check, separate from Vite's: lets https://hitpay-orchid.test
     // (Yerd) reach the dev server.
-    allowedHosts: ['.test']
+    allowedHosts: ['hitpay-orchid.test']
   },
   async viteFinal(baseConfig, { configType }) {
     let basePath = '/'
@@ -35,10 +35,9 @@ const config = {
     return mergeConfig(baseConfig, {
       base: basePath,
       server: {
-        // Served at https://hitpay-orchid.test by Yerd (.yerd.toml). HMR connects
-        // through the proxy on 443 and falls back to port 6006 on localhost.
-        allowedHosts: ['.test'],
-        hmr: { clientPort: 443 }
+        // Served at https://hitpay-orchid.test by Yerd (.yerd.toml). HMR takes its
+        // port from the page, so it works there and at http://localhost:6006.
+        allowedHosts: ['hitpay-orchid.test']
       }
     })
   }
