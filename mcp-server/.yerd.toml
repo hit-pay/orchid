@@ -1,0 +1,5 @@
+name = "hitpay-orchid-mcp"
+secure = true
+
+[proxy_rules]
+"/" = "http://127.0.0.1:3333"
