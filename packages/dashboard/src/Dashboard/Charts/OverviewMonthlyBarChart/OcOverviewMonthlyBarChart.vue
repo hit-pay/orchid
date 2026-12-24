@@ -158,7 +158,8 @@ const weekendMarkAreaStyle = {
 
 // Chart instance
 const barChart = ref()
-const { chart } = useChart(barChart, chartOptions)
+// The weekend bands sit at pixel positions, so they move with the bars on resize.
+const { chart } = useChart(barChart, chartOptions, { onResize: () => applyWeekendHighlighting() })
 
 // Helper function to calculate mark area coordinates
 const calculateMarkAreaCoordinates = (chartInstance, barIndexes, join = false) => {

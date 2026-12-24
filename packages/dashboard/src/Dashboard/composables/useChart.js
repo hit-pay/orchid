@@ -7,7 +7,8 @@ import { markRaw } from 'vue'
 // (outerBounds lays out differently), so keep the legacy feature registered.
 echarts.use(LegacyGridContainLabel)
 
-export const useChart = (chartRef, options) => {
+// onResize: for a chart that places anything in pixels, which a resize moves.
+export const useChart = (chartRef, options, { onResize } = {}) => {
   const chart = ref()
 
   const renderChart = () => {
@@ -17,9 +18,13 @@ export const useChart = (chartRef, options) => {
     }
   }
 
+  // Resize in place: disposing and re-creating the chart replays its entry animation
+  // every time the window, or a side panel next to the chart, changes width.
   const resizeChart = () => {
     if (chart.value) {
-      chart.value.dispose()
+      chart.value.resize()
+      onResize?.()
+      return
     }
     renderChart()
   }
